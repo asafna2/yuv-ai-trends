@@ -10,10 +10,13 @@ import config
 class DigestGenerator:
     """Generate HTML digest from collected content"""
     
-    def __init__(self, use_ai_summaries: bool = True):
+    def __init__(self, use_ai_summaries: bool = True, llm_provider: str = None, llm_model: str = None, api_key: str = None):
         self.template_dir = config.TEMPLATE_DIR
         self.output_dir = config.OUTPUT_DIR
         self.use_ai_summaries = use_ai_summaries
+        self.llm_provider = llm_provider
+        self.llm_model = llm_model
+        self.api_key = api_key
         
         # Create output directory if it doesn't exist
         os.makedirs(self.output_dir, exist_ok=True)
@@ -26,9 +29,13 @@ class DigestGenerator:
         if use_ai_summaries:
             try:
                 from summarizer import AIContentSummarizer
-                self.summarizer = AIContentSummarizer()
+                self.summarizer = AIContentSummarizer(
+                    provider=llm_provider,
+                    api_key=api_key,
+                    model=llm_model
+                )
             except Exception as e:
-                print(f"⚠️  AI summarizer not available: {e}")
+                print(f"WARNING: AI summarizer not available: {e}")
                 self.use_ai_summaries = False
     
     def generate(
@@ -52,19 +59,7 @@ class DigestGenerator:
         """
         # Enrich items with AI summaries if enabled
         if self.use_ai_summaries and self.summarizer:
-            print("🤖 Generating AI summaries and explanations...")
-            all_items_flat = []
-            for source_items in grouped_items.values():
-                all_items_flat.extend(source_items)
-            
-            enriched = self.summarizer.enrich_items_batch(all_items_flat, max_workers=5)
-            
-            # Update grouped_items with enriched data
-            enriched_map = {item['url']: item for item in enriched}
-            for source, source_items in grouped_items.items():
-                for item in source_items:
-                    if item['url'] in enriched_map:
-                        item.update(enriched_map[item['url']])
+            self.enrich_data(grouped_items)
         
         # Calculate statistics
         stats = self._calculate_stats(grouped_items)
@@ -94,6 +89,25 @@ class DigestGenerator:
             f.write(html_content)
         
         return output_path
+
+    def enrich_data(self, grouped_items: Dict[str, List[Dict]]) -> None:
+        """Enrich items with AI summaries in-place"""
+        if not self.use_ai_summaries or not self.summarizer:
+            return
+
+        print("Generating AI summaries and explanations...")
+        all_items_flat = []
+        for source_items in grouped_items.values():
+            all_items_flat.extend(source_items)
+        
+        enriched = self.summarizer.enrich_items_batch(all_items_flat, max_workers=5)
+        
+        # Update grouped_items with enriched data
+        enriched_map = {item['url']: item for item in enriched}
+        for source, source_items in grouped_items.items():
+            for item in source_items:
+                if item['url'] in enriched_map:
+                    item.update(enriched_map[item['url']])
     
     def _calculate_stats(self, grouped_items: Dict[str, List[Dict]]) -> Dict:
         """Calculate statistics from grouped items"""

@@ -1,21 +1,10 @@
 # 🤖 YUV.AI Developers AI Trends
 
-> **Stay ahead of the curve with curated Gen AI & Machine Learning trends, delivered in a beautiful digest with AI-powered summaries.**
+> **Your personal AI news assistant - get the latest AI/ML trends with smart summaries, no API key required!**
 
-A personalized news aggregator that fetches, ranks, and presents the latest trending content from the AI/ML ecosystem in a stunning, Apple Newsroom-inspired layout. Now featuring AI-generated summaries and trending explanations powered by Cohere or Anthropic Claude.
+A privacy-first news aggregator that fetches trending AI content from GitHub and Hugging Face, then explains what each project does using AI. Works out-of-the-box with a built-in local summarizer, or connect your favorite AI provider for enhanced summaries.
 
-## 📸 Screenshots
-
-### Main Interface with Top 5 Highlights
-![App with Data](screenshots/app_with_data.png)
-
-### Content Filtering Tabs
-![Tabs Section](screenshots/app_tabs_section.png)
-
-### Filtered View (Code Repos)
-![Filtered Repos](screenshots/app_filtered_repos.png)
-
----
+**🔒 Privacy First**: All your settings and API keys are stored locally in your browser - never on any server!
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/python-3.8+-blue.svg)
@@ -23,305 +12,424 @@ A personalized news aggregator that fetches, ranks, and presents the latest tren
 
 ---
 
-## 🏗️ System Architecture
+## 📋 Release Notes (v2.2.0 - RSS & Automation Ready)
+
+### 🆕 What's New
+
+- **📡 RSS Feed Support** - Full RSS 2.0 and JSON Feed endpoints for automation tools
+- **🔄 Make.com Integration** - Built-in RSS triggers for automated content workflows
+- **💾 Persistent RSS Store** - Tracks discovery timestamps for proper "new item" detection
+- **❤️ Health Endpoints** - Keep-alive endpoints for Render free tier (`/health`, `/ping`)
+- **🚀 GitHub Pages + Render** - Optimized split deployment architecture
+- **🔒 Browser-Based Storage** - API keys stored in localStorage, never on server
+- **No Database Required** - Fully stateless backend, perfect for serverless
+- **No API Key Required!** - `local_wasm` mode generates summaries without any external API
+- **4 AI Providers** - Choose from Local, Groq (free), Cohere, or Anthropic Claude
+- **Smart Caching** - Summaries cached locally, auto-cleans invalid entries
+
+### 🏗️ Architecture Changes
+
+- GitHub Pages for static frontend + Render for Python backend
+- RSS feed with persistent store for automation tools
+- API keys sent per-request from browser (not stored on server)
+- Removed server-side settings management
+- Added `/api/validate-key` endpoint for key verification
+- Added health/keep-alive endpoints for free tier hosting
+- Frontend uses localStorage for all user preferences
+
+---
+
+## 📡 RSS Feed & Make.com Integration
+
+### RSS Endpoints
+
+| Endpoint | Format | Description |
+|----------|--------|-------------|
+| `/rss.xml` | RSS 2.0 | Standard RSS feed for most readers |
+| `/feed.json` | JSON Feed | JSON format for programmatic access |
+| `/api/rss/stats` | JSON | Feed statistics and item counts |
+| `/api/rss/refresh` | POST | Force refresh RSS items |
+| `/api/rss/clear` | POST | Clear all stored RSS items |
+
+### Query Parameters
+
+```
+?time_range=daily    # daily, weekly, or monthly
+?limit=50            # Max items to return (default: 50)
+```
+
+### Example URLs
+
+```bash
+# Daily RSS feed
+https://your-api.onrender.com/rss.xml?time_range=daily
+
+# Weekly JSON feed with 20 items
+https://your-api.onrender.com/feed.json?time_range=weekly&limit=20
+```
+
+### Make.com Integration
+
+Perfect for automated content workflows! Use the RSS trigger to detect new AI trends:
+
+#### Step 1: Create RSS Trigger
+1. Add **RSS** module → "Watch RSS feed items"
+2. URL: `https://your-api.onrender.com/rss.xml?time_range=daily`
+3. Set schedule (e.g., every 6 hours)
+
+#### Step 2: Field Mapping
+
+The RSS feed provides clean fields for your templates:
+
+| Make.com Variable | Field | Example |
+|-------------------|-------|---------|
+| `{{1.title}}` | Item title | "microsoft/autogen - Multi-Agent Conversation Framework" |
+| `{{1.url}}` | Direct URL | "https://github.com/microsoft/autogen" |
+| `{{1.description}}` | Clean description | "Enable next-gen LLM applications with multi-agent conversation" |
+| `{{1.pubDate}}` | Discovery timestamp | "2026-01-04T12:30:00Z" |
+| `{{1.category}}` | Source category | "GitHub Trending" / "HuggingFace Papers" |
+| `{{1.guid}}` | Unique ID | "github_microsoft_autogen" |
+
+#### Step 3: Example Workflow
+
+```
+RSS Trigger → Filter (score > 50) → OpenAI (expand summary) → Discord/Slack/Email
+```
+
+#### Content Generation Template
+
+Use these fields in your Make.com HTTP/AI modules:
+
+```
+New AI Trend: {{1.title}}
+
+{{1.description}}
+
+Source: {{1.category}}
+Link: {{1.url}}
+```
+
+### Keep RSS Store Fresh
+
+The RSS store tracks when items were discovered, not when they were created. This ensures Make.com detects them as "new":
+
+```bash
+# Reset and refresh (run after updates)
+curl -X POST https://your-api.onrender.com/api/rss/clear
+curl -X POST https://your-api.onrender.com/api/rss/refresh?time_range=daily
+```
+
+---
+
+## 📸 Screenshots
+
+### Main Interface
+![App with Data](screenshots/app_with_data.png)
+
+### Settings (Privacy-First)
+![Tabs Section](screenshots/app_tabs_section.png)
+
+---
+
+## 🏗️ Architecture
 
 ```mermaid
-graph TB
-    subgraph "User Interface"
-        CLI[CLI main.py]
-        HTML[Generated HTML Digest]
+flowchart TB
+    subgraph Browser["🖥️ Browser (Your Device)"]
+        UI[React UI]
+        LS[(localStorage<br/>API Keys & Settings)]
     end
-    
-    subgraph "Core Processing"
-        CLI --> Fetchers[Fetchers Module]
-        Fetchers --> Ranker[Ranker Module]
-        Ranker --> Generator[Generator Module]
-        Generator --> Summarizer[AI Summarizer]
-        Summarizer --> Generator
-        Generator --> HTML
-    end
-    
-    subgraph "Data Sources"
-        GitHub[GitHub Trending API]
-        GitHubExplore[GitHub Explore]
-        HFPapers[Hugging Face Papers]
-        HFSpaces[Hugging Face Spaces API]
+
+    subgraph Backend["⚙️ Backend (Stateless)"]
+        API[FastAPI Server]
         
-        Fetchers -->|Web Scraping| GitHub
-        Fetchers -->|Web Scraping| GitHubExplore
-        Fetchers -->|Web Scraping| HFPapers
-        Fetchers -->|API Call| HFSpaces
-    end
-    
-    subgraph "AI Services"
-        Cohere[Cohere API<br/>command-a-03-2025]
-        Anthropic[Anthropic Claude<br/>claude-sonnet-4]
+        subgraph Fetchers["📡 Data Fetchers"]
+            GH[GitHub Trending]
+            HFP[HuggingFace Papers]
+            HFS[HuggingFace Spaces]
+        end
         
-        Summarizer -->|Generate Summaries| Cohere
-        Summarizer -->|Generate Summaries| Anthropic
+        subgraph AI["🤖 AI Summarization"]
+            Summarizer[summarizer.py]
+            LocalLLM[local_llm.py<br/>No API needed]
+            Cache[summary_cache.json]
+        end
     end
-    
-    subgraph "Data Flow"
-        GitHub -->|Stars, Velocity,<br/>Topics, Forks| Fetchers
-        GitHubExplore -->|Collections| Fetchers
-        HFPapers -->|Papers, Authors,<br/>Upvotes, arXiv IDs| Fetchers
-        HFSpaces -->|Spaces, Likes,<br/>SDKs| Fetchers
-        
-        Fetchers -->|Raw Items| Ranker
-        Ranker -->|Scored & Ranked<br/>Top N Items| Generator
-        Generator -->|Items + Context| Summarizer
-        Summarizer -->|AI Summary<br/>Trending Reason| Generator
-        Generator -->|Jinja2 Template| HTML
+
+    subgraph Providers["☁️ AI Providers (Optional)"]
+        Groq[Groq API<br/>Free]
+        Cohere[Cohere API]
+        Anthropic[Anthropic Claude]
     end
-    
-    subgraph "Configuration"
-        Config[config.py]
-        Config -.->|Settings| Fetchers
-        Config -.->|Weights| Ranker
-        Config -.->|API Keys| Summarizer
+
+    subgraph Sources["🌐 Data Sources"]
+        GitHub[(GitHub)]
+        HuggingFace[(HuggingFace)]
     end
+
+    UI <--> LS
+    UI -->|"Request + API Key"| API
+    API --> GH & HFP & HFS
+    API --> Summarizer
     
-    style CLI fill:#667eea,stroke:#333,stroke-width:2px,color:#fff
-    style HTML fill:#34c759,stroke:#333,stroke-width:2px,color:#fff
-    style Cohere fill:#ff9800,stroke:#333,stroke-width:2px,color:#fff
-    style Anthropic fill:#764ba2,stroke:#333,stroke-width:2px,color:#fff
-    style Summarizer fill:#667eea,stroke:#333,stroke-width:2px,color:#fff
+    Summarizer --> LocalLLM
+    Summarizer -.->|"With User's Key"| Groq & Cohere & Anthropic
+    Summarizer <--> Cache
+    
+    GH --> GitHub
+    HFP & HFS --> HuggingFace
+
+    style LS fill:#10b981,color:#fff
+    style LocalLLM fill:#10b981,color:#fff
+    style UI fill:#3b82f6,color:#fff
 ```
 
-### Data Flow Steps
-
-1. **CLI Invocation** → User runs `python main.py` with options
-2. **Fetchers** → Parallel collection from multiple sources:
-   - GitHub Trending (web scraping)
-   - Hugging Face Papers (web scraping)
-   - Hugging Face Spaces (official API)
-   - GitHub Explore Collections (web scraping)
-3. **Ranker** → Scores items based on:
-   - Popularity metrics (40%)
-   - Growth velocity (30%)
-   - Recency (30%)
-4. **Generator** → Takes top N ranked items
-5. **AI Summarizer** → For each item:
-   - Builds context from metadata
-   - Calls Cohere or Anthropic API
-   - Generates concise summary
-   - Explains trending reasons
-6. **Template Rendering** → Jinja2 renders HTML with enriched data
-7. **Output** → Beautiful HTML digest with AI summaries & copy buttons
+**Key Privacy Feature**: Your API keys never leave your browser except when making AI requests directly to the provider you choose.
 
 ---
 
-## ✨ Features
-
-### 📊 **Multi-Source Aggregation**
-- 🔥 **GitHub Trending** - Hottest repos with star velocity tracking
-- 📄 **Hugging Face Papers** - Latest research from arXiv & HF Daily Papers
-- 🚀 **Hugging Face Spaces** - Trending interactive ML demos
-- 📦 **GitHub Explore** - Curated collections (coming soon)
-
-### 🎨 **Beautiful Design**
-- Clean, modern card-based layout inspired by Apple Newsroom
-- Responsive design that works on all devices
-- Smart typography and spacing
-- Smooth animations and hover effects
-
-### 🎯 **Smart Ranking**
-- Popularity metrics (stars, likes, upvotes)
-- Growth velocity (stars/day)
-- Real-time trending indicators
-- Topic categorization and tags
-
-### 🤖 **AI-Powered Insights** ✨ NEW!
-- Automatic one-sentence summaries for each item
-- AI-generated trending explanations
-- Powered by Cohere or Anthropic Claude
-- Grounded in real metrics and descriptions
-- One-click copy to clipboard
-
-### ⚙️ **Flexible & Customizable**
-- Multiple time ranges: daily, weekly, monthly, or custom
-- Configurable sources and filters
-- Language-specific trending (Python, TypeScript, Jupyter, etc.)
-- Easy branding customization
-- Optional AI summaries (can be disabled)
-
-### 🤖 **Automation Ready**
-- CLI interface for easy scripting
-- Supports Windows Task Scheduler, cron, GitHub Actions
-- One-command digest generation
-- Optional auto-open in browser
-
----
-
-## 🚀 Quick Start
+## 🚀 Quick Start (5 Minutes)
 
 ### Prerequisites
-- Python 3.8 or higher
-- pip package manager
-- (Optional) Cohere or Anthropic API key for AI summaries
+- Python 3.8+ 
+- Node.js 18+
+- Git
 
-### Installation
+### Step 1: Clone and Install
 
-1. **Clone the repository**
 ```bash
+# Clone the repository
 git clone https://github.com/hoodini/yuv-ai-trends.git
 cd yuv-ai-trends
-```
 
-2. **Install dependencies**
-```bash
+# Create Python virtual environment
+python -m venv .venv
+
+# Activate it (Windows)
+.\.venv\Scripts\Activate.ps1
+
+# Install Python dependencies
 pip install -r requirements.txt
+
+# Install frontend dependencies
+cd ui
+npm install
+cd ..
 ```
 
-3. **(Optional) Set up AI API key**
-```bash
-# For Cohere (recommended - faster)
-export COHERE_API_KEY="your-api-key-here"
+### Step 2: Start the App
 
-# OR for Anthropic Claude
-export ANTHROPIC_API_KEY="your-api-key-here"
-
-# Get your free API key:
-# Cohere: https://dashboard.cohere.com/api-keys
-# Anthropic: https://console.anthropic.com/
-```
-
-4. **Generate your first digest**
-```bash
-# With AI summaries (if API key is set)
-python main.py --range daily --open
-
-# Without AI summaries
-python main.py --range daily --open --no-ai
-```
-
-That's it! Your browser will open with today's AI trends digest. 🎉
-
----
-
-## 📖 Usage
-
-### Basic Commands
-
-```bash
-# Daily digest (default)
-python main.py --range daily
-
-# Weekly digest
-python main.py --range weekly
-
-# Monthly digest
-python main.py --range monthly
-
-# Custom date range (14 days)
-python main.py --days 14
-
-# Limit number of items
-python main.py --range daily --limit 30
-
-# Auto-open in browser
-python main.py --range daily --open
-
-# Custom output filename
-python main.py --range daily --output my_digest.html
-```
-
-### Command-Line Options
-
-| Option | Description | Example |
-|--------|-------------|---------|
-| `--range` | Time range: daily, weekly, monthly | `--range weekly` |
-| `--days` | Custom number of days | `--days 7` |
-| `--limit` | Max items in digest | `--limit 50` |
-| `--open` | Open in browser after generation | `--open` |
-| `--output` | Custom output filename | `--output weekly.html` |
-| `--no-ai` | Disable AI-powered summaries | `--no-ai` |
-
----
-
-## ⚙️ Configuration
-
-Edit `config.py` to customize your digest:
-
-```python
-# GitHub settings
-GITHUB_LANGUAGES = ["python", "jupyter-notebook", "typescript"]
-GITHUB_TOPICS = ["machine-learning", "deep-learning", "llm", "generative-ai"]
-
-# Hugging Face settings
-HF_SPACES_TRENDING_LIMIT = 20
-
-# Scoring weights (adjust to your preference)
-SCORING_WEIGHTS = {
-    "stars_weight": 0.4,      # GitHub stars importance
-    "recency_weight": 0.3,    # How recent matters
-    "velocity_weight": 0.3,   # Growth rate importance
-}
-
-# AI Summarization settings
-AI_SUMMARIES_ENABLED = True  # Set to False to disable globally
-AI_MAX_WORKERS = 3  # Parallel API calls (lower for rate limits)
-```
-
-### API Key Setup
-
-Create a `.env` file or set environment variables:
-
-```bash
-# Option 1: Cohere (recommended - faster, generous free tier)
-COHERE_API_KEY=your_cohere_key_here
-
-# Option 2: Anthropic Claude (more detailed summaries)
-ANTHROPIC_API_KEY=your_anthropic_key_here
-```
-
-The system will auto-detect which API key is available and use it.
-
----
-
-## 🤖 Automation
-
-### Windows (Task Scheduler)
-
-**PowerShell command:**
+**Option A: One-click (Windows)**
 ```powershell
-$action = New-ScheduledTaskAction -Execute "python" -Argument "C:\path\to\news\main.py --range daily --open"
-$trigger = New-ScheduledTaskTrigger -Daily -At 8am
-Register-ScheduledTask -Action $action -Trigger $trigger -TaskName "AITrendsDaily"
+.\start_app.ps1
 ```
 
-### Linux/Mac (Cron)
-
+**Option B: Manual**
 ```bash
-# Edit crontab
-crontab -e
+# Terminal 1 - Backend
+python api.py
 
-# Add this line for daily 8am execution
-0 8 * * * cd /path/to/news && python main.py --range daily
+# Terminal 2 - Frontend
+cd ui
+npm run dev
 ```
 
-### GitHub Actions
+### Step 3: Open and Use
 
-Create `.github/workflows/daily-digest.yml`:
+1. Open http://localhost:5173
+2. Click **"Generate"** to fetch AI news
+3. It works immediately with Local Web LLM!
+4. (Optional) Go to **Settings** to add your own API keys
 
-```yaml
-name: Daily AI Trends
-on:
-  schedule:
-    - cron: '0 8 * * *'  # 8am UTC daily
-jobs:
-  generate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-python@v4
-        with:
-          python-version: '3.10'
-      - run: pip install -r requirements.txt
-      - run: python main.py --range daily
+---
+
+## ⚙️ AI Provider Options
+
+| Provider | Cost | Speed | Quality | API Key Required |
+|----------|------|-------|---------|------------------|
+| **Local Web LLM** | Free | Fast | Good | ❌ No |
+| **Groq** | Free tier | Very Fast | Great | ✅ Yes |
+| **Cohere** | Free tier | Fast | Great | ✅ Yes |
+| **Anthropic** | Paid | Medium | Excellent | ✅ Yes |
+
+### Get Free API Keys
+
+- **Groq** (Recommended): https://console.groq.com/keys
+- **Cohere**: https://dashboard.cohere.com/api-keys
+- **Anthropic**: https://console.anthropic.com/settings/keys
+
+---
+
+## 🌐 Deploy to Production
+
+### Deploy to GitHub Pages + Render (Free)
+
+This app is designed for split deployment:
+- **Frontend** → GitHub Pages (static hosting, free)
+- **Backend** → Render (Python server, free tier)
+
+#### Step 1: Deploy Backend to Render
+
+1. Go to [render.com/new](https://render.com/new)
+2. Click "New Web Service"
+3. Connect your GitHub repo
+4. Configure:
+   - **Environment**: Python
+   - **Build Command**: `pip install -r requirements.txt`
+   - **Start Command**: `uvicorn api:app --host 0.0.0.0 --port $PORT`
+5. Copy your Render URL (e.g., `https://your-app.onrender.com`)
+
+#### Step 2: Deploy Frontend to GitHub Pages
+
+1. Update `ui/.env.production`:
+   ```
+   VITE_API_URL=https://your-app.onrender.com
+   ```
+
+2. Build and deploy:
+   ```bash
+   cd ui
+   npm run build
+   # Copy dist contents to repo root or gh-pages branch
+   ```
+
+3. Enable GitHub Pages in repo settings
+
+#### Step 3: Keep Render Awake (Free Tier)
+
+Render free tier sleeps after 15 min of inactivity. Use UptimeRobot:
+
+1. Go to [uptimerobot.com](https://uptimerobot.com)
+2. Add HTTP monitor: `https://your-app.onrender.com/ping`
+3. Set interval: 10 minutes
+
+### Alternative: Vercel + Railway
+
+For higher performance, use paid services:
+
+#### Deploy Backend to Railway
+
+1. Go to [railway.app/new](https://railway.app/new)
+2. Click "Deploy from GitHub repo"
+3. Railway auto-detects Python
+4. Copy your Railway URL
+
+#### Deploy Frontend to Vercel
+
+1. Go to [vercel.com/new](https://vercel.com/new)
+2. Import your GitHub repo
+3. Configure:
+   - **Root Directory**: `ui`
+   - **Framework Preset**: Vite
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+4. Add Environment Variable:
+   - `VITE_API_URL` = `https://your-railway-app.up.railway.app`
+5. Deploy!
+
+#### Vercel Settings Summary
+
+| Setting | Value |
+|---------|-------|
+| Root Directory | `ui` |
+| Framework | Vite |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+| Node.js Version | 18.x |
+
+| Environment Variable | Value |
+|---------------------|-------|
+| `VITE_API_URL` | Your Railway backend URL |
+
+That's it! Your app is now live. Users can:
+1. Use Local Web LLM (no API key needed)
+2. Add their own API keys in Settings (stored in their browser)
+
+---
+
+## 🔒 Privacy & Security
+
+### How API Keys Are Handled
+
+1. **Storage**: Keys stored in browser's `localStorage` only
+2. **Transmission**: Keys sent only when making AI requests
+3. **Server**: Backend is stateless - no keys stored server-side
+4. **Validation**: Keys validated via `/api/validate-key` endpoint
+
+### What Data is Collected
+
+- **Nothing!** This app collects no user data
+- No analytics, no tracking, no cookies
+- Summary cache is stored locally on your machine
+
+---
+
+## 🛠️ API Reference
+
+### `GET /rss.xml`
+Get RSS 2.0 feed of AI trends.
+
+```
+GET /rss.xml?time_range=daily&limit=50
 ```
 
-See `AUTOMATION.md` for more detailed automation options.
+### `GET /feed.json`
+Get JSON Feed of AI trends.
+
+```
+GET /feed.json?time_range=weekly&limit=20
+```
+
+### `POST /api/rss/refresh`
+Force refresh RSS items from sources.
+
+### `POST /api/rss/clear`
+Clear all stored RSS items (reset the store).
+
+### `GET /api/rss/stats`
+Get RSS feed statistics.
+
+### `GET /health` & `GET /ping`
+Health check endpoints for monitoring services.
+
+### `POST /api/generate`
+Generate AI news digest with summaries.
+
+```json
+{
+  "time_range": "daily",
+  "limit": 50,
+  "disable_ai": false,
+  "llm_provider": "local_wasm",
+  "llm_model": "",
+  "api_key": null
+}
+```
+
+### `POST /api/validate-key`
+Validate an API key without storing it.
+
+```json
+{
+  "provider": "groq",
+  "api_key": "gsk_..."
+}
+```
+
+### `GET /api/settings`
+Get available providers and models.
+
+### `POST /api/populate-summaries`
+Populate AI summaries for items.
+
+```json
+{
+  "items": [...],
+  "force_refresh": false,
+  "llm_provider": "groq",
+  "api_key": "gsk_..."
+}
+```
 
 ---
 
@@ -329,166 +437,70 @@ See `AUTOMATION.md` for more detailed automation options.
 
 ```
 yuv-ai-trends/
-├── main.py              # CLI entry point & orchestration
-├── config.py            # Configuration settings
-├── fetchers.py          # Data collection from sources
-├── ranker.py            # Scoring & ranking algorithms
-├── generator.py         # HTML digest generation
-├── summarizer.py        # 🆕 AI-powered summaries (Cohere/Anthropic)
-├── hf_mcp.py           # Hugging Face MCP integration
-├── templates/
-│   └── digest.html      # Beautiful HTML template w/ AI sections
-├── output/              # Generated digests
-├── requirements.txt     # Python dependencies
-├── .env.example        # API key template
-├── README.md           # You are here!
-└── AUTOMATION.md       # Automation guides
+├── api.py              # FastAPI backend (stateless)
+├── rss_store.py        # Persistent RSS item storage
+├── summarizer.py       # AI summary generation
+├── local_llm.py        # Built-in summarizer (no API)
+├── cache_manager.py    # Summary caching
+├── fetchers.py         # GitHub & HuggingFace scrapers
+├── ranker.py           # Content scoring
+├── config.py           # Configuration
+├── requirements.txt    # Python dependencies
+├── Procfile            # Render deployment
+├── render.yaml         # Render config
+└── ui/                 # React frontend
+    ├── src/
+    │   ├── App.jsx     # Main app (uses localStorage)
+    │   ├── config.js   # API URL configuration
+    │   └── components/
+    │       ├── Settings.jsx  # localStorage-based settings
+    │       └── Header.jsx    # Header with RSS button
+    ├── package.json
+    └── .env.production # Production API URL
 ```
 
 ---
 
-## 🎨 Customization
+## 🐛 Troubleshooting
 
-### Branding
+### "Failed to connect to neural network"
+- Make sure backend is running: `python api.py`
+- Check it's on port 8000: http://localhost:8000/api/settings
 
-Edit `templates/digest.html` header section to customize branding:
+### "API key invalid"
+- Go to Settings → API Keys
+- Make sure you copied the full key
+- Try the "Validate & Save" button
 
-```html
-<header>
-    <div>
-        <strong>Your Name</strong> • Your Title • <a href="https://yoursite.com">YourSite</a>
-    </div>
-    <h1>🤖 Your AI Trends Title</h1>
-</header>
-```
+### Summaries show "Details not available"
+- This happens for items without descriptions
+- Local LLM does its best with available info
+- Try a different AI provider for better results
 
-### Styling
-
-The template uses clean, modern CSS. Key classes to customize:
-
-- `.item` - Card styling
-- `.item-title` - Title appearance
-- `.section-title` - Section headers
-- `header` - Top banner gradient
-
----
-
-## 🔧 Technical Details
-
-### Data Sources
-
-1. **GitHub Trending**: Web scraping with BeautifulSoup
-2. **Hugging Face Papers**: HF Papers page scraping + arXiv metadata
-3. **Hugging Face Spaces**: Official HF Hub API
-4. **GitHub Explore**: Web scraping (limited availability)
-
-### Ranking Algorithm
-
-Items are scored based on:
-- **Popularity**: Stars, likes, upvotes (40%)
-- **Velocity**: Recent growth rate (30%)
-- **Recency**: How recent the item is (30%)
-
-Scores are normalized to 0-100 and items are sorted accordingly.
-
-### Technologies
-
-- **Python 3.8+**: Core language
-- **Requests**: HTTP client
-- **BeautifulSoup4**: HTML parsing
-- **Hugging Face Hub**: Official API client
-- **Jinja2**: HTML templating
-- **Click**: CLI interface
-- **Cohere SDK**: AI summary generation (primary)
-- **Anthropic SDK**: Alternative AI provider
-- **Concurrent Futures**: Parallel API calls
+### CORS errors in production
+- Make sure `VITE_API_URL` is set correctly in Vercel
+- Backend should allow your Vercel domain (uses `*` by default)
 
 ---
 
 ## 🤝 Contributing
 
-Contributions are welcome! Here are some ways you can help:
-
-- 🐛 Report bugs and issues
-- 💡 Suggest new features or data sources
-- 🎨 Improve the design/layout
-- 📖 Improve documentation
-- 🔧 Submit pull requests
-
-### Development Setup
-
-```bash
-# Fork and clone the repo
-git clone https://github.com/yourusername/yuv-ai-trends.git
-
-# Create a virtual environment
-python -m venv .venv
-source .venv/bin/activate  # or .venv\Scripts\activate on Windows
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Make your changes and test
-python main.py --range daily --open
-```
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
 
 ---
 
 ## 📝 License
 
-MIT License - feel free to use this project for personal or commercial purposes.
+MIT License - use it however you want!
 
 ---
 
 ## 👤 Author
 
-**Yuval Avidani**
-- 🌐 Website: [YUV.AI](https://yuv.ai)
-- 💼 AI Builder & Speaker
-- 🚀 Passionate about democratizing AI knowledge
-
----
-
-## 🙏 Acknowledgments
-
-- GitHub for trending data
-- Hugging Face for Papers and Spaces API
-- The amazing open-source AI/ML community
-
----
-
-## 📊 Sample Output
-
-The digest includes:
-- **Total Items**: Count of all trending content
-- **GitHub Repos**: With stars, velocity, topics, forks, contributors
-- **Papers**: With authors, arXiv IDs, upvotes, publication dates
-- **Spaces**: With likes, SDKs, creation dates
-- **✨ AI Summaries**: One-sentence description of what each item does
-- **🔥 Trending Explanations**: Why it's trending and what's innovative
-- **📋 Copy Buttons**: One-click copy summary to clipboard
-
-All organized in a beautiful, clickable layout with smooth scrolling and responsive design.
-
-### AI Summary Example
-
-**Project**: UniVA: Universal Video Agent  
-**✨ AI Summary**: UniVA is an open-source, generalist AI agent designed to perform diverse video-related tasks universally.  
-**🔥 Why Trending**: UniVA is trending due to its groundbreaking ability to handle a wide range of video tasks—from editing and summarization to generation—with a single model, democratizing advanced video AI through open-source accessibility.
-
----
-
-## 🔮 Roadmap
-
-- [x] AI-powered summaries (✅ Completed!)
-- [x] Multiple AI provider support (✅ Cohere + Anthropic)
-- [x] Copy to clipboard functionality (✅ Completed!)
-- [ ] Add more data sources (Papers with Code, Reddit, Twitter)
-- [ ] Email digest delivery
-- [ ] RSS feed generation
-- [ ] User accounts and preferences
-- [ ] Mobile app
-- [ ] Sentiment analysis and topic clustering
+**Yuval Avidani** - [YUV.AI](https://yuv.ai)
 
 ---
 
